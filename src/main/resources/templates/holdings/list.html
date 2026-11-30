@@ -1,99 +1,91 @@
 <!doctype html>
 <html lang="zh-Hant" xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>持股清單｜持股記帳</title>
-    <script defer th:src="@{/js/holding-validation.js}"></script>
-    <script defer th:src="@{/js/stock-lookup.js}"></script>
-    <style>
-        .profit-positive { color: #b42318; }
-        .profit-negative { color: #08783e; }
-    </style>
-</head>
+<head th:replace="~{fragments/layout :: head('持股清單｜持股記帳')}"></head>
 <body>
-<main>
-    <p><a th:href="@{/}">回首頁</a></p>
-    <h1>持股清單</h1>
-    <p th:if="${notice}" th:text="${notice}" role="status"></p>
+<header th:replace="~{fragments/layout :: header('legacy')}"></header>
+<main id="main-content" class="page-shell">
+    <div class="page-heading"><div><p class="eyebrow">APP 1.0</p><h1>持股清單</h1><p>以張記帳的相容清單，管理原有持股。</p></div><a class="button" href="#new-holding">＋ 新增持股</a></div>
+    <p class="notice success" th:if="${notice}" th:text="${notice}" role="status"></p>
 
-    <section aria-labelledby="summary-heading"
+    <section class="summary-section" aria-labelledby="summary-heading"
              th:with="direction=${summary.pnl.signum()}">
         <h2 id="summary-heading">持股總計</h2>
-        <dl>
-            <dt>總成本（含買進手續費）</dt>
-            <dd th:text="|${#numbers.formatInteger(summary.totalCost, 1, 'COMMA')} 元|"></dd>
-            <dt>總市值</dt>
-            <dd th:text="|${#numbers.formatInteger(summary.marketValue, 1, 'COMMA')} 元|"></dd>
-            <dt>總盈虧</dt>
+        <dl class="summary-grid">
+            <div class="metric"><dt>總成本（含買進手續費）</dt>
+            <dd th:text="|${#numbers.formatInteger(summary.totalCost, 1, 'COMMA')} 元|"></dd></div>
+            <div class="metric"><dt>總市值</dt>
+            <dd th:text="|${#numbers.formatInteger(summary.marketValue, 1, 'COMMA')} 元|"></dd></div>
+            <div class="metric"><dt>總盈虧</dt>
             <dd th:class="${direction > 0 ? 'profit-positive' : (direction < 0 ? 'profit-negative' : null)}"
-                th:text="|${direction > 0 ? '+' : ''}${#numbers.formatInteger(summary.pnl, 1, 'COMMA')} 元|"></dd>
-            <dt>總收益率</dt>
+                th:text="|${direction > 0 ? '+' : ''}${#numbers.formatInteger(summary.pnl, 1, 'COMMA')} 元|"></dd></div>
+            <div class="metric"><dt>總收益率</dt>
             <dd th:class="${direction > 0 ? 'profit-positive' : (direction < 0 ? 'profit-negative' : null)}"
-                th:text="|${direction > 0 ? '+' : ''}${summary.returnPct.toPlainString()}%|"></dd>
+                th:text="|${direction > 0 ? '+' : ''}${summary.returnPct.toPlainString()}%|"></dd></div>
         </dl>
         <p th:if="${summary.quoteMissing > 0}"
            th:text="|有 ${summary.quoteMissing} 筆持股未取得收盤價。這些持股仍計入總成本，市值與盈虧暫不計入。|"></p>
     </section>
 
-    <p th:if="${#lists.isEmpty(holdings)}">目前沒有持股。</p>
-    <table th:unless="${#lists.isEmpty(holdings)}">
+    <div class="empty-state" th:if="${#lists.isEmpty(holdings)}"><strong>目前沒有持股。</strong><p>新增股票代號、張數與買進價，開始記錄。</p></div>
+<section class="surface table-section" th:unless="${#lists.isEmpty(holdings)}"><div class="section-heading"><h2>我的持股</h2><p class="scroll-hint">左右滑動查看完整持股資訊</p></div><div class="table-scroll">    <table class="responsive-table legacy-table" th:unless="${#lists.isEmpty(holdings)}">
         <thead>
-        <tr><th>股票代號</th><th>股票名稱</th><th>市場</th><th>張數</th><th>買進價（每股）</th><th>收盤價</th><th>收盤日期</th><th>盈虧</th><th>收益率</th><th>操作</th></tr>
+        <tr><th scope="col">股票代號</th><th scope="col">股票名稱</th><th scope="col">市場</th><th scope="col">張數</th><th scope="col">買進價（每股）</th><th scope="col">收盤價</th><th scope="col">收盤日期</th><th scope="col">盈虧</th><th scope="col">收益率</th><th scope="col">操作</th></tr>
         </thead>
         <tbody>
         <tr th:each="holding : ${holdings}" th:with="direction=${holding.profit.pnl == null ? 0 : holding.profit.pnl.signum()}">
-            <td th:text="${holding.code}"></td>
-            <td th:text="${holding.name ?: '未取得'}"></td>
-            <td th:text="${holding.market == null ? '未取得' : holding.market.label}"></td>
-            <td th:text="${holding.lots}"></td>
-            <td th:text="${holding.buyPrice.toPlainString()}"></td>
-            <td th:text="${holding.delisting != null ? holding.delisting.label() : (holding.close == null ? '未取得' : holding.close.toPlainString())}"></td>
-            <td th:text="${holding.delisting != null ? '—' : (holding.priceDate ?: '未取得')}"></td>
-            <td th:class="${direction > 0 ? 'profit-positive' : (direction < 0 ? 'profit-negative' : null)}"
+            <td class="stock-code" data-label="股票代號" th:text="${holding.code}"></td>
+            <td class="stock-name" data-label="股票名稱" th:text="${holding.name ?: '未取得'}"></td>
+            <td data-label="市場"><span class="market-pill" th:text="${holding.market == null ? '未取得' : holding.market.label}"></span></td>
+            <td data-label="張數" th:text="${holding.lots}"></td>
+            <td data-label="買進價（每股）" th:text="${holding.buyPrice.toPlainString()}"></td>
+            <td data-label="收盤價" th:text="${holding.delisting != null ? holding.delisting.label() : (holding.close == null ? '未取得' : holding.close.toPlainString())}"></td>
+            <td data-label="收盤日期" th:text="${holding.delisting != null ? '—' : (holding.priceDate ?: '未取得')}"></td>
+            <td data-label="盈虧" th:class="${direction > 0 ? 'profit-positive' : (direction < 0 ? 'profit-negative' : null)}"
                 th:text="${holding.profit.pnl == null ? '未取得' : (direction > 0 ? '+' : '') + #numbers.formatInteger(holding.profit.pnl, 1, 'COMMA') + ' 元'}"></td>
-            <td th:class="${direction > 0 ? 'profit-positive' : (direction < 0 ? 'profit-negative' : null)}"
+            <td data-label="收益率" th:class="${direction > 0 ? 'profit-positive' : (direction < 0 ? 'profit-negative' : null)}"
                 th:text="${holding.profit.returnPct == null ? '未取得' : (direction > 0 ? '+' : '') + holding.profit.returnPct.toPlainString() + '%'}"></td>
-            <td>
+            <td class="actions-cell" data-label="操作"><div class="table-actions">
                 <a th:href="@{/holdings/{id}/edit(id=${holding.id})}">修改</a>
                 <form th:action="@{/holdings/{id}/delete(id=${holding.id})}" method="post">
                     <button type="submit" th:attr="aria-label=|刪除 ${holding.code}|">刪除</button>
                 </form>
-            </td>
+            </div></td>
         </tr>
         </tbody>
-    </table>
+    </table></div></section>
 
-    <h2>新增持股</h2>
-    <form th:action="@{/holdings}" th:object="${form}" method="post">
-        <div th:if="${#fields.hasErrors('code')}" data-add-error-summary
+    <section class="surface form-section" id="new-holding"><h2>新增持股</h2>
+    <form class="form-grid" th:action="@{/holdings}" th:object="${form}" method="post">
+        <div th:if="${#fields.hasErrors('code')}" class="notice full-row" data-add-error-summary
              role="alert" tabindex="-1">
             <p><strong>新增持股失敗</strong></p>
             <ul>
                 <li th:each="error : ${#fields.errors('code')}" th:text="${error}"></li>
             </ul>
         </div>
-        <p>
+        <div class="field field-code">
             <label for="code">股票代號</label>
             <input type="text" th:field="*{code}" required minlength="4" maxlength="6" pattern="[0-9]{4}[0-9A-Z]{0,2}" placeholder="例如 0050" th:data-stock-lookup-url="@{/holdings/stock-lookup}" data-validation="code" data-feedback="code-feedback" aria-describedby="code-feedback code-feedback-server">
             <span id="code-feedback-server" th:errors="*{code}" role="alert"></span>
             <span id="code-feedback" aria-live="polite" hidden></span>
             <span id="stock-lookup-result" role="status"></span>
-        </p>
-        <p>
+        </div>
+        <div class="field">
             <label for="terms.lots">張數（1 張 = 1,000 股）</label>
             <input type="number" th:field="*{terms.lots}" required min="1" max="999" step="1" data-validation="lots" data-feedback="lots-feedback" aria-describedby="lots-feedback lots-feedback-server">
             <span id="lots-feedback-server" th:errors="*{terms.lots}" role="alert"></span>
             <span id="lots-feedback" aria-live="polite" hidden></span>
-        </p>
-        <p>
+        </div>
+        <div class="field">
             <label for="terms.buyPrice">買進價（每股）</label>
             <input type="number" th:field="*{terms.buyPrice}" required min="0.01" step="0.01" data-validation="price" data-feedback="price-feedback" aria-describedby="price-feedback price-feedback-server">
             <span id="price-feedback-server" th:errors="*{terms.buyPrice}" role="alert"></span>
             <span id="price-feedback" aria-live="polite" hidden></span>
-        </p>
-        <button type="submit">新增</button>
+        </div>
+        <div class="form-actions"><button type="submit">新增</button></div>
     </form>
+    </section>
 </main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
 </body>
 </html>

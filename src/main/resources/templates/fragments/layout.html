@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-Hant" xmlns:th="http://www.thymeleaf.org">
+<head th:fragment="head(title)">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#16897b">
+    <title th:text="${title}">持股記帳</title>
+    <link rel="stylesheet" th:href="@{/css/trade-profit.css}">
+    <link rel="stylesheet" th:href="@{/css/site.css}">
+    <script th:src="@{/js/holding-validation.js}" defer></script>
+    <script th:src="@{/js/stock-lookup.js}" defer></script>
+    <script th:src="@{/js/trade-date-range.js}" defer></script>
+    <script th:src="@{/js/site.js}" defer></script>
+</head>
+<body>
+<svg th:fragment="logo" class="brand-icon" viewBox="0 0 32 32" fill="none" aria-hidden="true" focusable="false">
+    <rect x="7" y="3" width="22" height="26" rx="4" stroke="currentColor" stroke-width="2.4"/>
+    <path d="M11 3v26M3 9h7M3 16h7M3 23h7M16 10h8M16 16h8M16 22h5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+</svg>
+<header th:fragment="header(active)" class="site-header">
+    <a class="skip-link" href="#main-content">跳至主要內容</a>
+    <div class="header-inner">
+        <a class="brand" th:href="@{/}"><svg th:replace="~{fragments/layout :: logo}"></svg><span>持股記帳</span></a>
+        <button class="nav-toggle" type="button" data-nav-toggle aria-controls="site-navigation" aria-expanded="false" aria-label="開啟導覽選單"><span></span><span></span><span></span></button>
+        <nav class="site-nav" id="site-navigation" aria-label="主要導覽">
+            <a th:href="@{/}" th:classappend="${active == 'home' ? 'is-active' : ''}" th:attr="aria-current=${active == 'home' ? 'page' : null}">首頁</a>
+            <a th:href="@{/v2/holdings}" th:classappend="${active == 'v2' ? 'is-active' : ''}" th:attr="aria-current=${active == 'v2' ? 'page' : null}">持股總覽 <span class="nav-version">2.0</span></a>
+            <a th:href="@{/holdings}" th:classappend="${active == 'legacy' ? 'is-active' : ''}" th:attr="aria-current=${active == 'legacy' ? 'page' : null}">App 1.0 相容清單</a>
+        </nav>
+    </div>
+</header>
+<footer th:fragment="footer" class="site-footer"><span>持股記帳</span><span>金額單位為新臺幣 · 紅色獲利，綠色虧損</span></footer>
+</body>
+</html>

@@ -175,7 +175,7 @@ class TradeVersionCompatibilityTest {
                 .andExpect(jsonPath("$[0].display_average_cost").doesNotExist())
                 .andReturn();
         long id = json.readTree(response.getResponse().getContentAsByteArray()).get(0).get("id").longValue();
-        mvc.perform(get("/v2/holdings")).andExpect(content().string(containsString("<td>100.14</td>")));
+        mvc.perform(get("/v2/holdings")).andExpect(cell("每股平均成本（含費）", "100.14"));
         mvc.perform(get("/v2/holdings/" + id)).andExpect(content().string(containsString("<dd>100.14</dd>")));
         mvc.perform(get(V1)).andExpect(status().isOk()).andExpect(content().json("[]"));
     }
@@ -201,9 +201,9 @@ class TradeVersionCompatibilityTest {
                 .andExpect(content().string(containsString("<span>未取得</span>")));
 
         var result = mvc.perform(get("/v2/holdings")).andExpect(status().isOk())
-                .andExpect(content().string(containsString("<td>上市</td>")))
-                .andExpect(content().string(containsString("<td>上櫃</td>")))
-                .andExpect(content().string(containsString("<td>2026-11-16</td>")))
+                .andExpect(cell("市場", "上市"))
+                .andExpect(cell("市場", "上櫃"))
+                .andExpect(cell("收盤日期", "2026-11-16"))
                 .andExpect(content().string(containsString("class=\"profit-positive\">+38,749.00 元")))
                 .andExpect(content().string(containsString("class=\"profit-negative\">-61,489.00 元")))
                 .andExpect(content().string(containsString("class=\"profit-positive\">+12.90%")))
@@ -219,11 +219,11 @@ class TradeVersionCompatibilityTest {
         int cursor = page.indexOf("持股總計");
         for (String label : new String[]{"股票代號", "股票名稱", "市場", "股數", "每股平均成本（含費）",
                 "收盤價", "收盤日期", "未實現損益", "未實現損益率", "已實現損益", "已實現損益率", "操作"}) {
-            int next = page.indexOf("<th>" + label + "</th>", cursor);
+            int next = page.indexOf(">" + label + "</th>", cursor);
             org.junit.jupiter.api.Assertions.assertTrue(next > cursor, label);
             cursor = next;
         }
-        org.junit.jupiter.api.Assertions.assertTrue(page.matches("(?s).*<td>6488</td>.*?未取得.*?未取得.*?未取得.*"));
+        org.junit.jupiter.api.Assertions.assertTrue(page.matches("(?s).*<td\\b[^>]*>6488</td>.*?未取得.*?未取得.*?未取得.*"));
     }
 
     @Test
@@ -269,8 +269,8 @@ class TradeVersionCompatibilityTest {
                 .andExpect(jsonPath("$[0].shares").value(0))
                 .andExpect(jsonPath("$[0].price_date").value("2026-11-16"));
         mvc.perform(get("/v2/holdings")).andExpect(status().isOk())
-                .andExpect(content().string(containsString("<td>170.00</td>")))
-                .andExpect(content().string(containsString("<td>2026-11-16</td>")))
+                .andExpect(cell("收盤價", "170.00"))
+                .andExpect(cell("收盤日期", "2026-11-16"))
                 .andExpect(content().string(org.hamcrest.Matchers.matchesPattern(
                         "(?s).*<dt>總市值</dt>\\s*<dd>0.00 元</dd>.*")))
                 .andExpect(content().string(org.hamcrest.Matchers.matchesPattern(
@@ -445,7 +445,7 @@ class TradeVersionCompatibilityTest {
 
         // 取消連結只返回清單，確認頁與取消都不會刪除資料。
         mvc.perform(get(list)).andExpect(status().isOk())
-                .andExpect(content().string(containsString("<td>0050</td>")));
+                .andExpect(cell("股票代號", "0050"));
         mvc.perform(get(V1 + "/" + id)).andExpect(status().isOk());
         mvc.perform(get(V2 + "/" + id + "/trades"))
                 .andExpect(jsonPath("$[0].side").value("OPENING"));
@@ -484,8 +484,8 @@ class TradeVersionCompatibilityTest {
         mvc.perform(post(deletePage)).andExpect(status().is3xxRedirection());
         mvc.perform(get(list)).andExpect(status().isOk())
                 .andExpect(content().string(not(containsString("18,797.00 元"))))
-                .andExpect(content().string(not(containsString("<td>0050</td>"))))
-                .andExpect(content().string(containsString("<td>2330</td>")));
+                .andExpect(noCell("股票代號", "0050"))
+                .andExpect(cell("股票代號", "2330"));
         mvc.perform(get(V1)).andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].id").value(other));
         mvc.perform(get(V2 + "/" + other + "/trades")).andExpect(jsonPath("$.length()").value(1));
@@ -884,6 +884,24 @@ class TradeVersionCompatibilityTest {
         jdbc.update("UPDATE market_identity SET listed_on = ? WHERE code = '2330'", earlierListing);
         mvc.perform(get("/v2/holdings/trade-date-range").param("code", "2330"))
                 .andExpect(jsonPath("$.firstListingDate").value(earlierListing.toString()));
+    }
+
+    // 檢查指定欄位的內容，允許新增響應式標籤與樣式，不綁定裸 <td> 標記。
+    private org.springframework.test.web.servlet.ResultMatcher cell(String label, String expected) {
+        return result -> org.junit.jupiter.api.Assertions.assertTrue(
+                cellValues(result, label).contains(expected), label + " 應包含 " + expected);
+    }
+
+    private org.springframework.test.web.servlet.ResultMatcher noCell(String label, String value) {
+        return result -> org.junit.jupiter.api.Assertions.assertFalse(cellValues(result, label).contains(value));
+    }
+
+    private java.util.List<String> cellValues(org.springframework.test.web.servlet.MvcResult result, String label)
+            throws java.io.UnsupportedEncodingException {
+        String html = result.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        var pattern = java.util.regex.Pattern.compile("(?s)<td[^>]*data-label=\""
+                + java.util.regex.Pattern.quote(label) + "\"[^>]*>(.*?)</td>");
+        return pattern.matcher(html).results().map(match -> match.group(1).replaceAll("<[^>]*>", "").strip()).toList();
     }
 
     private void recordMarketEvent(String code, String market, String date, String kind, String name) {

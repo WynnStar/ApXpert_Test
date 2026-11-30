@@ -1,64 +1,68 @@
 <!doctype html>
 <html lang="zh-Hant" xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>持股交易紀錄</title>
-    <link rel="stylesheet" th:href="@{/css/trade-profit.css}">
-</head>
+<head th:replace="~{fragments/layout :: head('持股交易紀錄｜持股記帳')}"></head>
 <body>
-<main th:with="holding=${history.holding}">
-    <p><a th:href="@{/v2/holdings}">回新版持股清單</a></p>
-    <h1 th:text="|${holding.code} ${holding.name ?: ''} 交易紀錄|"></h1>
-    <p th:if="${notice}" th:text="${notice}" role="status"></p>
+<header th:replace="~{fragments/layout :: header('v2')}"></header>
+<main id="main-content" class="page-shell" th:with="holding=${history.holding}">
+    <a class="back-link" th:href="@{/v2/holdings}"><span aria-hidden="true">←</span> 回新版持股清單</a>
+    <div class="page-heading detail-heading">
+        <div><p class="eyebrow">個股交易紀錄</p><h1 th:text="|${holding.code} ${holding.name ?: ''}|"></h1><span class="market-pill" th:text="${holding.market == null ? '市場未取得' : holding.market.label}"></span></div>
+        <a class="button plain" th:href="@{/v2/holdings/{id}/delete(id=${holding.id})}">刪除持股</a>
+    </div>
+    <p class="notice success" th:if="${notice}" th:text="${notice}" role="status"></p>
     <p th:if="${orderError}" th:text="${orderError}" role="alert"></p>
     <p th:if="${deleteError}" th:text="${deleteError}" role="alert"></p>
-    <dl>
-        <dt>總股數</dt><dd th:text="${holding.shares}"></dd>
-        <dt>每股平均成本（含費）</dt><dd th:text="${holding.displayAverageCost() ?: '—'}"></dd>
-        <dt>未實現損益</dt><dd><span th:replace="~{trades/profit :: money(${holding.unrealizedPnl})}"></span></dd>
-        <dt>未實現損益率</dt><dd><span th:replace="~{trades/profit :: rate(${holding.unrealizedReturnPct()}, ${holding.shares == 0 ? '—' : '未取得'})}"></span></dd>
-        <dt>已實現損益</dt><dd><span th:replace="~{trades/profit :: money(${holding.realizedPnl})}"></span></dd>
-        <dt>已實現損益率</dt><dd><span th:replace="~{trades/profit :: rate(${holding.realizedReturnPct()}, '—')}"></span></dd>
+    <dl class="surface position-grid">
+        <div class="position-field"><dt>總股數</dt><dd th:text="|${#numbers.formatInteger(holding.shares, 1, 'COMMA')} 股|"></dd></div>
+        <div class="position-field"><dt>每股平均成本（含費）</dt><dd th:text="${holding.displayAverageCost() == null ? '—' : #numbers.formatDecimal(holding.displayAverageCost(), 1, 'COMMA', 2, 'POINT')}"></dd></div>
+        <div class="position-field"><dt>收盤價</dt><dd th:text="${holding.delisting != null ? holding.delisting.label() : (holding.currentPrice == null ? '未取得' : #numbers.formatDecimal(holding.currentPrice, 1, 'COMMA', 2, 'POINT'))}"></dd><small class="hint" th:if="${holding.delisting != null and holding.delisting.lastClose != null}" th:text="|最後交易日收盤價 ${holding.delisting.lastClose}|"></small></div>
+        <div class="position-field"><dt>收盤日期</dt><dd th:text="${holding.delisting != null ? (holding.delisting.lastPriceDate ?: '未取得') : (holding.priceDate ?: '未取得')}"></dd></div>
+        <div class="position-field"><dt>未實現損益</dt><dd><span th:if="${holding.delisting != null and holding.shares > 0}">無法估值</span><span th:unless="${holding.delisting != null and holding.shares > 0}" th:insert="~{trades/profit :: money(${holding.unrealizedPnl})}"></span></dd></div>
+        <div class="position-field"><dt>未實現損益率</dt><dd><span th:replace="~{trades/profit :: rate(${holding.unrealizedReturnPct()}, ${holding.shares == 0 ? '—' : '未取得'})}"></span></dd></div>
+        <div class="position-field"><dt>已實現損益</dt><dd><span th:replace="~{trades/profit :: money(${holding.realizedPnl})}"></span></dd></div>
+        <div class="position-field"><dt>已實現損益率</dt><dd><span th:replace="~{trades/profit :: rate(${holding.realizedReturnPct()}, '—')}"></span></dd></div>
     </dl>
-
-    <table>
-        <caption>交易紀錄</caption>
-        <thead><tr><th>日期</th><th>方向</th><th>股數</th><th>每股價格</th><th>調整同日順序</th><th>操作</th></tr></thead>
-        <tbody>
-        <tr th:each="entry : ${history.trades}">
-            <td th:text="${entry.tradeDate ?: '—'}"></td>
-            <td th:text="${entry.side == 'OPENING' ? '期初持股' : (entry.side == 'BUY' ? '買進' : '賣出')}"></td>
-            <td th:text="${entry.shares}"></td>
-            <td th:text="${entry.unitPrice}"></td>
-            <td>
-                <form th:if="${entry.canMoveUp or entry.canMoveDown}" method="post"
-                      th:action="@{/v2/holdings/{id}/trades/{tradeId}/move(id=${holding.id},tradeId=${entry.id})}">
-                    <button th:if="${entry.canMoveUp}" type="submit" name="direction" value="UP">上移</button>
-                    <button th:if="${entry.canMoveDown}" type="submit" name="direction" value="DOWN">下移</button>
-                </form>
-            </td>
-            <td>
-                <a th:href="@{/v2/holdings/{id}/trades/{tradeId}/edit(id=${holding.id},tradeId=${entry.id})}">修改</a>
-                <a th:href="@{/v2/holdings/{id}/trades/{tradeId}/delete(id=${holding.id},tradeId=${entry.id})}">刪除</a>
-            </td>
-        </tr>
-        </tbody>
-    </table>
-
-    <h2>登記交易</h2>
-    <form th:action="@{/v2/holdings/{id}/trades(id=${holding.id})}" th:object="${trade}" method="post">
-        <p><label>方向 <select th:field="*{side}" required>
-            <option value="">請選擇</option><option value="BUY">買進</option><option value="SELL">賣出</option>
-        </select></label></p>
-        <div th:replace="~{trades/form :: terms}"></div>
-        <p th:unless="${holding.v2Managed}">
-            <label><input type="checkbox" th:field="*{confirmV2}" required>
-                我確認送出這筆交易後，此股票將由 2.0 管理，App 1.0 的清單與總計將不包含它。
-            </label>
-        </p>
-        <button type="submit">儲存交易</button>
-    </form>
+    <div class="trade-shortcuts" aria-label="登記買賣交易">
+        <button class="button" type="button" data-trade-side="BUY" aria-controls="trade-entry" aria-pressed="false">＋ 買進</button>
+        <button class="button sell" type="button" data-trade-side="SELL" aria-controls="trade-entry" aria-pressed="false">− 賣出</button>
+    </div>
+    <section class="surface table-section">
+        <div class="table-scroll">
+            <table class="responsive-table trade-table">
+                <caption>交易紀錄</caption>
+                <thead><tr><th scope="col">日期</th><th scope="col">方向</th><th scope="col">股數</th><th scope="col">每股價格</th><th scope="col">調整同日順序</th><th scope="col">操作</th></tr></thead>
+                <tbody>
+                <tr th:each="entry : ${history.trades}">
+                    <td data-label="日期" th:text="${entry.tradeDate ?: '—'}"></td>
+                    <td data-label="方向"><span class="trade-side" th:classappend="${entry.side == 'BUY' ? 'trade-side-buy' : (entry.side == 'SELL' ? 'trade-side-sell' : '')}" th:text="${entry.side == 'OPENING' ? '期初持股' : (entry.side == 'BUY' ? '買進' : '賣出')}"></span></td>
+                    <td data-label="股數" th:text="${#numbers.formatInteger(entry.shares, 1, 'COMMA')}"></td>
+                    <td data-label="每股價格" th:text="${entry.unitPrice}"></td>
+                    <td data-label="調整同日順序">
+                        <form class="order-controls" th:if="${entry.canMoveUp or entry.canMoveDown}" method="post" th:action="@{/v2/holdings/{id}/trades/{tradeId}/move(id=${holding.id},tradeId=${entry.id})}">
+                            <button th:if="${entry.canMoveUp}" type="submit" name="direction" value="UP">上移</button>
+                            <button th:if="${entry.canMoveDown}" type="submit" name="direction" value="DOWN">下移</button>
+                        </form>
+                        <span class="hint" th:unless="${entry.canMoveUp or entry.canMoveDown}">—</span>
+                    </td>
+                    <td class="actions-cell" data-label="操作"><div class="table-actions">
+                        <a class="button secondary compact" th:href="@{/v2/holdings/{id}/trades/{tradeId}/edit(id=${holding.id},tradeId=${entry.id})}">修改</a>
+                        <a class="danger-link" th:href="@{/v2/holdings/{id}/trades/{tradeId}/delete(id=${holding.id},tradeId=${entry.id})}">刪除</a>
+                    </div></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+    <section class="surface form-section">
+        <div class="section-heading"><div><h2>登記交易</h2><p>記下實際成交日期、股數與每股價格。</p></div></div>
+        <form id="trade-entry" class="form-grid" th:action="@{/v2/holdings/{id}/trades(id=${holding.id})}" th:object="${trade}" method="post">
+            <div class="field"><label for="side">方向</label><select th:field="*{side}" required><option value="">請選擇</option><option value="BUY">買進</option><option value="SELL">賣出</option></select></div>
+            <div th:replace="~{trades/form :: terms}"></div>
+            <div class="confirmation" th:unless="${holding.v2Managed}"><label><input type="checkbox" th:field="*{confirmV2}" required>我確認送出這筆交易後，此股票將由 2.0 管理，App 1.0 的清單與總計將不包含它。</label></div>
+            <div class="form-actions"><button type="submit">儲存交易</button></div>
+        </form>
+    </section>
 </main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
 </body>
 </html>

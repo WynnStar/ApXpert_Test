@@ -1,13 +1,14 @@
 <!doctype html>
 <html lang="zh-Hant" xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8">
-    <title>找不到持股｜持股記帳</title>
-</head>
+<head th:replace="~{fragments/layout :: head('找不到持股｜持股記帳')}"></head>
 <body>
-<main>
+<header th:replace="~{fragments/layout :: header('legacy')}"></header>
+<main id="main-content" class="page-shell page-narrow">
+<section class="surface">
     <h1 th:text="${message}">找不到持股</h1>
     <p><a th:href="@{/holdings}">回持股清單</a></p>
+</section>
 </main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
 </body>
 </html>

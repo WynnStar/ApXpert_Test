@@ -1,94 +1,82 @@
 <!doctype html>
 <html lang="zh-Hant" xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>持股記帳 2.0</title>
-    <link rel="stylesheet" th:href="@{/css/trade-profit.css}">
-</head>
+<head th:replace="~{fragments/layout :: head('持股記帳 2.0')}"></head>
 <body>
-<main>
-    <nav><a th:href="@{/}">回首頁</a> · <a th:href="@{/holdings}">App 1.0 相容清單</a></nav>
-    <h1>持股記帳 2.0</h1>
-    <p th:if="${notice}" th:text="${notice}" role="status"></p>
-    <section aria-labelledby="summary-heading">
-        <h2 id="summary-heading">持股總計</h2>
-        <dl>
-            <dt>總成本（剩餘持股，含買進手續費）</dt>
-            <dd th:text="|${#numbers.formatDecimal(summary.remainingCost, 1, 'COMMA', 2, 'POINT')} 元|"></dd>
-            <dt th:if="${summary.delistedCost.signum() > 0}">已下市／下櫃、無法估值的持股成本</dt>
-            <dd th:if="${summary.delistedCost.signum() > 0}"
-                th:text="|${#numbers.formatDecimal(summary.delistedCost, 1, 'COMMA', 2, 'POINT')} 元|"></dd>
-            <dt>總市值</dt>
-            <dd th:text="|${#numbers.formatDecimal(summary.marketValue, 1, 'COMMA', 2, 'POINT')} 元|"></dd>
-            <dt>總未實現損益</dt>
-            <dd><span th:replace="~{trades/profit :: money(${summary.unrealizedPnl})}"></span></dd>
-            <dt>總未實現損益率</dt>
-            <dd><span th:replace="~{trades/profit :: rate(${summary.unrealizedReturnPct}, '—')}"></span></dd>
-            <dt>總已實現損益</dt>
-            <dd><span th:replace="~{trades/profit :: money(${summary.realizedPnl})}"></span></dd>
-            <dt>總已實現損益率</dt>
-            <dd><span th:replace="~{trades/profit :: rate(${summary.realizedReturnPct}, '—')}"></span></dd>
+<header th:replace="~{fragments/layout :: header('v2')}"></header>
+<main id="main-content" class="page-shell">
+    <div class="page-heading">
+        <div><p class="eyebrow">持股記帳 2.0</p><h1>持股總覽</h1><p>持股、交易與損益，一目瞭然。</p></div>
+        <a class="button" href="#new-holding"><span aria-hidden="true">＋</span> 新增持股</a>
+    </div>
+    <p class="notice success" th:if="${notice}" th:text="${notice}" role="status"></p>
+    <section class="summary-section" aria-labelledby="summary-heading">
+        <div class="section-heading"><h2 id="summary-heading">持股總計</h2><span class="hint">金額單位：新臺幣</span></div>
+        <dl class="summary-grid">
+            <div class="metric"><dt>總成本（剩餘持股，含買進手續費）</dt><dd th:text="|${#numbers.formatDecimal(summary.remainingCost, 1, 'COMMA', 2, 'POINT')} 元|"></dd></div>
+            <div class="metric"><dt>總市值</dt><dd th:text="|${#numbers.formatDecimal(summary.marketValue, 1, 'COMMA', 2, 'POINT')} 元|"></dd></div>
+            <div class="metric"><dt>總未實現損益</dt><dd><span th:replace="~{trades/profit :: money(${summary.unrealizedPnl})}"></span><dl class="metric-rate"><dt>總未實現損益率</dt><dd><span th:replace="~{trades/profit :: rate(${summary.unrealizedReturnPct}, '—')}"></span></dd></dl></dd></div>
+            <div class="metric"><dt>總已實現損益</dt><dd><span th:replace="~{trades/profit :: money(${summary.realizedPnl})}"></span><dl class="metric-rate"><dt>總已實現損益率</dt><dd><span th:replace="~{trades/profit :: rate(${summary.realizedReturnPct}, '—')}"></span></dd></dl></dd></div>
         </dl>
-        <p th:if="${summary.quoteMissing > 0}"
-           th:text="|有 ${summary.quoteMissing} 筆持股未取得收盤價。這些持股仍計入總成本，市值與未實現損益暫不計入。|"></p>
+        <p class="notice warning" style="margin-top:16px" th:if="${summary.delistedCost.signum() > 0}" th:text="|已下市／下櫃、無法估值的持股成本：${#numbers.formatDecimal(summary.delistedCost, 1, 'COMMA', 2, 'POINT')} 元|"></p>
+        <p class="notice warning" style="margin-top:16px" th:if="${summary.quoteMissing > 0}" th:text="|有 ${summary.quoteMissing} 筆持股未取得收盤價。這些持股仍計入總成本，市值與未實現損益暫不計入。|"></p>
     </section>
 
-    <p th:if="${#lists.isEmpty(holdings)}">目前沒有持股。</p>
-    <table th:unless="${#lists.isEmpty(holdings)}">
+    <div class="empty-state" th:if="${#lists.isEmpty(holdings)}"><svg th:replace="~{fragments/layout :: logo}"></svg><strong>目前沒有持股。</strong><p>從下方記錄第一筆買進，開始建立你的持股帳本。</p></div>
+<section class="surface table-section" th:unless="${#lists.isEmpty(holdings)}"><div class="section-heading"><h2>我的持股</h2><p class="scroll-hint">左右滑動查看完整持股資訊</p></div><div class="table-scroll">    <table class="responsive-table holdings-table" th:unless="${#lists.isEmpty(holdings)}">
         <thead>
         <tr>
-            <th>股票代號</th><th>股票名稱</th><th>市場</th><th>股數</th><th>每股平均成本（含費）</th>
-            <th>收盤價</th><th>收盤日期</th><th>未實現損益</th><th>未實現損益率</th><th>已實現損益</th><th>已實現損益率</th><th>操作</th>
+            <th scope="col">股票代號</th><th scope="col">股票名稱</th><th scope="col">市場</th><th scope="col">股數</th><th scope="col">每股平均成本（含費）</th>
+            <th scope="col">收盤價</th><th scope="col">收盤日期</th><th scope="col">未實現損益</th><th scope="col">未實現損益率</th><th scope="col">已實現損益</th><th scope="col">已實現損益率</th><th scope="col">操作</th>
         </tr>
         </thead>
         <tbody>
         <tr th:each="holding : ${holdings}">
-            <td th:text="${holding.code}"></td>
-            <td th:text="${holding.name ?: '未取得'}"></td>
-            <td th:text="${holding.market == null ? '未取得' : holding.market.label}"></td>
-            <td th:text="${holding.shares}"></td>
-            <td th:text="${holding.displayAverageCost() ?: '—'}"></td>
-            <td th:unless="${holding.delisting}" th:text="${holding.currentPrice ?: '未取得'}"></td>
-            <td th:if="${holding.delisting}">
+            <td class="stock-code" data-label="股票代號" th:text="${holding.code}"></td>
+            <td class="stock-name" data-label="股票名稱" th:text="${holding.name ?: '未取得'}"></td>
+            <td data-label="市場"><span class="market-pill" th:text="${holding.market == null ? '未取得' : holding.market.label}"></span></td>
+            <td data-label="股數" th:text="${#numbers.formatInteger(holding.shares, 1, 'COMMA')}"></td>
+            <td data-label="每股平均成本（含費）" th:text="${holding.displayAverageCost() == null ? '—' : #numbers.formatDecimal(holding.displayAverageCost(), 1, 'COMMA', 2, 'POINT')}"></td>
+            <td data-label="收盤價" th:unless="${holding.delisting}" th:text="${holding.currentPrice == null ? '未取得' : #numbers.formatDecimal(holding.currentPrice, 1, 'COMMA', 2, 'POINT')}"></td>
+            <td data-label="收盤價" th:if="${holding.delisting}">
                 <span th:text="${holding.delisting.label()}"></span>
                 <small th:text="${holding.delisting.lastClose != null ? '最後交易日收盤價 ' + holding.delisting.lastClose : '最後收盤價未取得'}"></small>
             </td>
-            <td th:text="${holding.delisting != null ? (holding.delisting.lastPriceDate ?: '—') : (holding.priceDate ?: '未取得')}"></td>
-            <td>
+            <td data-label="收盤日期" th:text="${holding.delisting != null ? (holding.delisting.lastPriceDate ?: '—') : (holding.priceDate ?: '未取得')}"></td>
+            <td data-label="未實現損益">
                 <span th:if="${holding.delisting != null and holding.shares > 0}">無法估值</span>
                 <th:block th:unless="${holding.delisting != null and holding.shares > 0}">
                     <span th:replace="~{trades/profit :: money(${holding.unrealizedPnl})}"></span>
                 </th:block>
             </td>
-            <td><span th:replace="~{trades/profit :: rate(${holding.unrealizedReturnPct()}, ${holding.shares == 0 ? '—' : '未取得'})}"></span></td>
-            <td><span th:replace="~{trades/profit :: money(${holding.realizedPnl})}"></span></td>
-            <td><span th:replace="~{trades/profit :: rate(${holding.realizedReturnPct()}, '—')}"></span></td>
-            <td>
-                <a th:href="@{/v2/holdings/{id}(id=${holding.id})}">交易紀錄</a>
-                <a th:href="@{/v2/holdings/{id}/delete(id=${holding.id})}">刪除</a>
-            </td>
+            <td data-label="未實現損益率"><span th:replace="~{trades/profit :: rate(${holding.unrealizedReturnPct()}, ${holding.shares == 0 ? '—' : '未取得'})}"></span></td>
+            <td data-label="已實現損益"><span th:replace="~{trades/profit :: money(${holding.realizedPnl})}"></span></td>
+            <td data-label="已實現損益率"><span th:replace="~{trades/profit :: rate(${holding.realizedReturnPct()}, '—')}"></span></td>
+            <td class="actions-cell" data-label="操作"><div class="table-actions">
+                <a class="button secondary compact" th:href="@{/v2/holdings/{id}(id=${holding.id})}">交易紀錄</a>
+                <a class="danger-link" th:href="@{/v2/holdings/{id}/delete(id=${holding.id})}">刪除</a>
+            </div></td>
         </tr>
         </tbody>
-    </table>
+    </table></div></section>
 
+    <section class="surface form-section" id="new-holding">
     <h2>建立新版持股</h2>
     <p>這裡建立的持股由 2.0 管理，只會出現在新版持股清單與交易紀錄。</p>
     <p>已有持股時，點清單中的「交易紀錄」登記下一筆交易。</p>
-    <form th:action="@{/v2/holdings}" th:object="${trade}" method="post"
+    <form class="form-grid" th:action="@{/v2/holdings}" th:object="${trade}" method="post"
           th:attr="data-trade-date-url=@{/v2/holdings/trade-date-range},data-default-min=${maxTradeDate.minusYears(5)}">
-        <p>
+        <div class="field field-code">
             <label for="code">股票代號</label>
             <input type="text" th:field="*{code}" placeholder="例如 0050" required maxlength="6"
                    pattern="[0-9]{4}[0-9A-Z]{0,2}" aria-describedby="stock-lookup-result"
                    th:data-stock-lookup-url="@{/holdings/stock-lookup}">
             <span id="stock-lookup-result" role="status"></span>
-        </p>
+        </div>
         <div th:replace="~{trades/form :: terms}"></div>
-        <button type="submit">記錄買進</button>
+        <div class="form-actions"><button type="submit">記錄買進</button></div>
     </form>
+    </section>
 </main>
-<script th:src="@{/js/stock-lookup.js}" defer></script>
-<script th:src="@{/js/trade-date-range.js}" defer></script>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
 </body>
 </html>
